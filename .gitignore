@@ -1,6 +1,7 @@
 /dist/
 /bin/
 /config.json
+.env
 *.hexcap
 /captures/
 *.test

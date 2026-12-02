@@ -4,6 +4,9 @@
 docs
 dist
 bin
+.env
+*.hexcap
+captures
 *.md
 *.test
 config.json

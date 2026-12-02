@@ -41,7 +41,9 @@ have your own backend and only need the protocol edge, use this.
 Run the gateway plus a mock receiver that accepts a demo IMEI:
 
 ```bash
-export GPS_INGEST_SECRET="$(openssl rand -hex 32)"
+cp .env.example .env
+# put a generated value into GPS_INGEST_SECRET in .env:
+openssl rand -hex 32
 docker compose up --build
 ```
 
@@ -91,6 +93,10 @@ go run ./cmd/tracker2json
 
 Without a config snapshot the gateway is **fail-closed**: every IMEI is
 rejected and `config_missing_total` rises.
+
+For local compose runs, `.env` is loaded automatically and passed through to the
+gateway. It is gitignored; `.env.example` is the committed template. Real
+deployments should inject the same variables from the platform secret store.
 
 ### HEX capture (opt-in)
 

@@ -5,12 +5,15 @@ services:
       target: gateway
     ports:
       - "5023:5023"
+    env_file:
+      - path: .env
+        required: false
     environment:
       GPS_BACKEND_URL: http://mockreceiver:9000
       GPS_INGEST_SECRET: ${GPS_INGEST_SECRET:?set GPS_INGEST_SECRET}
-      GPS_CONFIG_CACHE: /var/lib/tracker2json/config.json
-      GPS_HTTP_ADDR: ":8080"
-      GPS_LOG_LEVEL: info
+      GPS_CONFIG_CACHE: ${GPS_CONFIG_CACHE:-/var/lib/tracker2json/config.json}
+      GPS_HTTP_ADDR: ${GPS_HTTP_ADDR:-:8080}
+      GPS_LOG_LEVEL: ${GPS_LOG_LEVEL:-info}
     volumes:
       - tracker2json-cache:/var/lib/tracker2json
     depends_on:
