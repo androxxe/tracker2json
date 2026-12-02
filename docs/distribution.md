@@ -107,19 +107,18 @@ Alasan pin digest: tag `latest` bisa bergerak, deploy jadi tidak deterministik.
 
 | Trigger | Aksi |
 |---|---|
-| PR | `go vet`, `go test -race`, `go build` |
+| PR | `gofmt`, `go vet`, fuzz, `govulncheck`, `go test -race`, `go build` |
 | push `main` | build image `:edge` (tanpa release) |
 | tag `v*` | GoReleaser: binaries + image multi-arch + checksum (+ SBOM/cosign) |
-| `workflow_dispatch` | re-release tanpa tag baru |
 
 Versi aplikasi (`v0.1.0`) dan versi kontrak (`v1`) bergerak terpisah.
 
-## File yang perlu dibuat
+## File distribusi
 
-| File | Isi |
-|---|---|
-| `.goreleaser.yaml` | matrix build, arsip, checksum |
-| `Dockerfile` | multi-stage, distroless, non-root |
-| `docker-compose.yml` | contoh standalone |
-| `.github/workflows/ci.yml` | vet + test + build |
-| `.github/workflows/release.yml` | tag → goreleaser + buildx |
+| File | Isi | Status |
+|---|---|---|
+| `.goreleaser.yaml` | matrix build, arsip, checksum | ada |
+| `Dockerfile` | multi-stage, distroless, non-root | ada |
+| `docker-compose.yml` | contoh standalone + mock receiver | ada |
+| `.github/workflows/ci.yml` | vet + test + build | ada |
+| `.github/workflows/release.yml` | tag → goreleaser + buildx | ada |

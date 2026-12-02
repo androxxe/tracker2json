@@ -1,7 +1,11 @@
 # Scope v0.1
 
-> **Status:** pre-alpha, belum ada kode
+> **Status:** alpha — M1–M5 terimplementasi; simulator M6 tersedia.
 > **Tanggal:** 2026-12-01
+>
+> **Gate yang belum dijalankan:** M1 (≥5 capture dari device pilot fisik), M4
+> (soak 24 jam), M6 (benchmark p95; smoke 1.000 koneksi sudah dijalankan). Unit
+> test decoder memakai capture publik (Concox protocol + test suite Traccar).
 
 ## Tujuan
 
@@ -58,6 +62,11 @@ kasus satu protokol + backend sendiri**.
 Urutan tidak boleh dibalik: M1 sebelum M2, karena decoder yang salah akan
 terlihat "jalan" di M2 tapi mengirim posisi ngawur.
 
+Status 2026-12-01: M1–M5 selesai di kode, M6 simulator tersedia. Gate M1
+menunggu capture HEX asli dari device pilot. Perintah `set_interval`, `sleep`,
+`wake`, dan `reboot` memakai template default yang belum tervalidasi firmware;
+semua bisa di-override lewat environment (`GPS_CMD_*`). Detail ada di README.
+
 ## Gate kualitas
 
 Semua wajib hijau sebelum klaim selesai:
@@ -83,3 +92,8 @@ diubah di repo ini tanpa ADR di kedua sisi (repo ini + backend).
 | Tanpa LBS | Posisi indoor = titik terakhir sebelum sinyal hilang |
 | Jadi maintainer protokol | Whitelist device: satu merek, satu firmware saat pilot |
 | Waktu habis di edge case | Timebox per milestone: lewat 2× estimasi → balik ke Traccar |
+| **Spoofing IMEI di TCP publik** | IMEI bukan secret; siapa pun yang tahu IMEI bisa mengaku device. Mitigasi: `GPS_DEVICE_CIDRS`, APN privat/VPN, firewall di depan `:5023`, alert pada `duplicate_imei_total`. Risiko accepted untuk v0.1 |
+| **Command API tanpa auth** | Kontrak v1 hanya mendefinisikan HMAC untuk gateway→backend dan push reload. `:8080` wajib internal, jangan dipublish |
+| **Respons config tidak ditandatangani** | HMAC kontrak hanya menandatangani request gateway. Backend harus di jaringan privat atau HTTPS; menambah signature respons = perubahan kontrak + ADR dua repo |
+| **Replay push reload dalam window ±5 menit** | Kontrak v1 belum punya nonce; reload idempoten dan rate-limited. Nonce/replay cache = perubahan kontrak + ADR |
+| **Config basi tetap melayani** | Sesuai kontrak: >30 menit tetap jalan dan menaikkan `config_stale_total`. Fail-closed hanya saat config belum pernah ada |
