@@ -9,8 +9,9 @@ backend. No database. No UI. No multi-tenancy.
 > **Status:** alpha. M1–M5 are implemented in code (decoder, TCP/ACK,
 > forwarding, config pull/cache/reload, command API, metrics, packaging) and
 > the M6 simulator is included. Gates that need hardware or soak time have not
-> been run: M1 (≥5 captures from a physical device), M4 (24-hour soak), and M6
-> (p95 benchmark; a functional 1,000-session smoke is recorded below).
+> been run: M1 (≥5 captures from a physical device) and M4 (24-hour soak). The
+> M6 local 1,000-session benchmark is recorded below; production-network load
+> has not been tested.
 
 ## Why this exists
 
@@ -203,9 +204,22 @@ Decoder tests use the Concox GT06 v1.8.1 examples and public captures from
 Traccar's test suite (login, location, SOS alarm, status, heartbeat). Replace
 them with captures from the pilot device before claiming M1.
 
-Local load smoke (loopback, mock receiver, macOS): 1,000 concurrent GT06
-sessions, 2,000 positions, 0 forward failures, 0 queue drops, gateway RSS
-~34MB. This is a functional smoke, not the M6 latency/p95 benchmark.
+Local M6 benchmark (loopback, mock receiver, macOS) via
+`./scripts/benchmark.sh --conns 1000 --interval 5 --duration 30`:
+
+| Metric | Value |
+|---|---|
+| Requested / peak active sessions | 1,000 / 1,000 |
+| Positions forwarded | 5,000 |
+| Throughput | 161.3 positions/s |
+| Backend request average | 0.3 ms |
+| Backend request p95 (bucket) | 5.0 ms |
+| Gateway RSS mid-run / final | 31.1 MB / 29.5 MB |
+| `forward_failed_total` / `queue_dropped_total` | 0 / 0 |
+
+p95 is the upper bound of the first Prometheus histogram bucket at or above
+the 95th percentile, not an exact percentile. This is a loopback functional
+benchmark, not a production network capacity test.
 
 ## Docs
 

@@ -4,8 +4,9 @@
 > **Tanggal:** 2026-12-01
 >
 > **Gate yang belum dijalankan:** M1 (≥5 capture dari device pilot fisik), M4
-> (soak 24 jam), M6 (benchmark p95; smoke 1.000 koneksi sudah dijalankan). Unit
-> test decoder memakai capture publik (Concox protocol + test suite Traccar).
+> (soak 24 jam). M6 benchmark 1.000 sesi sudah dijalankan lokal dan hasilnya
+> dicatat di README; belum load test di jaringan/produksi nyata. Unit test
+> decoder memakai capture publik (Concox protocol + test suite Traccar).
 
 ## Tujuan
 
@@ -62,10 +63,11 @@ kasus satu protokol + backend sendiri**.
 Urutan tidak boleh dibalik: M1 sebelum M2, karena decoder yang salah akan
 terlihat "jalan" di M2 tapi mengirim posisi ngawur.
 
-Status 2026-12-01: M1–M5 selesai di kode, M6 simulator tersedia. Gate M1
-menunggu capture HEX asli dari device pilot. Perintah `set_interval`, `sleep`,
-`wake`, dan `reboot` memakai template default yang belum tervalidasi firmware;
-semua bisa di-override lewat environment (`GPS_CMD_*`). Detail ada di README.
+Status 2026-12-02: M1–M5 selesai di kode, M6 simulator + benchmark lokal
+1.000 sesi tersedia (hasil di README). Gate M1 menunggu capture HEX asli dari
+device pilot. Perintah `set_interval`, `sleep`, `wake`, dan `reboot` memakai
+template default yang belum tervalidasi firmware; semua bisa di-override lewat
+environment (`GPS_CMD_*`). Detail ada di README.
 
 ## Gate kualitas
 
