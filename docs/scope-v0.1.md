@@ -4,9 +4,10 @@
 > **Tanggal:** 2026-12-01
 >
 > **Gate yang belum dijalankan:** M1 (≥5 capture dari device pilot fisik), M4
-> (soak 24 jam). M6 benchmark 1.000 sesi sudah dijalankan lokal dan hasilnya
-> dicatat di README; belum load test di jaringan/produksi nyata. Unit test
-> decoder memakai capture publik (Concox protocol + test suite Traccar).
+> (soak 24 jam; harness `scripts/soak.sh` sudah ada, smoke singkat lulus). M6
+> benchmark 1.000 sesi sudah dijalankan lokal dan hasilnya dicatat di README;
+> belum load test di jaringan/produksi nyata. Unit test decoder memakai capture
+> publik (Concox protocol + test suite Traccar).
 
 ## Tujuan
 

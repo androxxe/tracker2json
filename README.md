@@ -228,6 +228,24 @@ p95 is the upper bound of the first Prometheus histogram bucket at or above
 the 95th percentile, not an exact percentile. This is a loopback functional
 benchmark, not a production network capacity test.
 
+### M4 soak
+
+Long-running soak with periodic reconnects and RSS/counter sampling:
+
+```bash
+./scripts/soak.sh \
+  --conns 100 \
+  --interval 30 \
+  --duration 86400 \
+  --sample 60 \
+  --reconnect-every 600 \
+  --out captures/soak.tsv
+```
+
+The script fails if the gateway process dies or `forward_failed_total` /
+`queue_dropped_total` become non-zero. The 24-hour gate has **not** been run
+yet; a 20-second, 10-session smoke passes with 0 failures and ~15–18MB RSS.
+
 ## Docs
 
 | Doc | Isi |

@@ -25,15 +25,16 @@ type stats struct {
 
 func main() {
 	var (
-		addr     = flag.String("addr", "127.0.0.1:5023", "gateway TCP address")
-		imei     = flag.String("imei", "864717003283581", "base IMEI (incremented per connection)")
-		conns    = flag.Int("conns", 1, "number of concurrent device connections")
-		interval = flag.Duration("interval", 30*time.Second, "position upload interval")
-		duration = flag.Duration("duration", 0, "run duration (0 = until interrupted)")
-		lat      = flag.Float64("lat", -6.229745, "starting latitude")
-		lon      = flag.Float64("lon", 106.829034, "starting longitude")
-		step     = flag.Float64("step", 0.00005, "latitude drift per position")
-		speed    = flag.Int("speed", 20, "reported speed in km/h")
+		addr           = flag.String("addr", "127.0.0.1:5023", "gateway TCP address")
+		imei           = flag.String("imei", "864717003283581", "base IMEI (incremented per connection)")
+		conns          = flag.Int("conns", 1, "number of concurrent device connections")
+		interval       = flag.Duration("interval", 30*time.Second, "position upload interval")
+		duration       = flag.Duration("duration", 0, "run duration (0 = until interrupted)")
+		reconnectEvery = flag.Duration("reconnect-every", 0, "force a reconnect every interval (0 = never)")
+		lat            = flag.Float64("lat", -6.229745, "starting latitude")
+		lon            = flag.Float64("lon", 106.829034, "starting longitude")
+		step           = flag.Float64("step", 0.00005, "latitude drift per position")
+		speed          = flag.Int("speed", 20, "reported speed in km/h")
 	)
 	flag.Parse()
 
@@ -43,6 +44,10 @@ func main() {
 	}
 	if *interval <= 0 {
 		fmt.Fprintln(os.Stderr, "interval must be positive")
+		os.Exit(2)
+	}
+	if *reconnectEvery < 0 {
+		fmt.Fprintln(os.Stderr, "reconnect-every must not be negative")
 		os.Exit(2)
 	}
 	if _, err := parseIMEI(*imei); err != nil {
@@ -76,7 +81,7 @@ func main() {
 				return
 			case <-time.After(time.Duration(rand.Int64N(int64(500 * time.Millisecond)))):
 			}
-			runDevice(ctx, *addr, deviceIMEI, *interval, *lat, *lon, *step, *speed, st)
+			runDevice(ctx, *addr, deviceIMEI, *interval, *lat, *lon, *step, *speed, *reconnectEvery, st)
 		}(i)
 	}
 
@@ -101,9 +106,9 @@ func main() {
 }
 
 func runDevice(ctx context.Context, addr, imei string, interval time.Duration,
-	startLat, startLon, step float64, speed int, st *stats) {
+	startLat, startLon, step float64, speed int, reconnectEvery time.Duration, st *stats) {
 	for ctx.Err() == nil {
-		if !runSession(ctx, addr, imei, interval, startLat, startLon, step, speed, st) {
+		if !runSession(ctx, addr, imei, interval, startLat, startLon, step, speed, reconnectEvery, st) {
 			select {
 			case <-ctx.Done():
 				return
@@ -115,7 +120,7 @@ func runDevice(ctx context.Context, addr, imei string, interval time.Duration,
 
 // runSession returns true when the session ended cleanly at context cancel.
 func runSession(ctx context.Context, addr, imei string, interval time.Duration,
-	startLat, startLon, step float64, speed int, st *stats) bool {
+	startLat, startLon, step float64, speed int, reconnectEvery time.Duration, st *stats) bool {
 	conn, err := dialWithContext(ctx, addr)
 	if err != nil {
 		st.errors.Add(1)
@@ -151,11 +156,21 @@ func runSession(ctx context.Context, addr, imei string, interval time.Duration,
 	lat, lon := startLat, startLon
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+
+	var reconnectC <-chan time.Time
+	if reconnectEvery > 0 {
+		reconnectTicker := time.NewTicker(reconnectEvery)
+		defer reconnectTicker.Stop()
+		reconnectC = reconnectTicker.C
+	}
+
 	for {
 		select {
 		case <-ctx.Done():
 			return true
 		case <-done:
+			return false
+		case <-reconnectC:
 			return false
 		case <-ticker.C:
 			serial++
