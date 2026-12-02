@@ -1,0 +1,31 @@
+services:
+  gateway:
+    build:
+      context: .
+      target: gateway
+    ports:
+      - "5023:5023"
+    environment:
+      GPS_BACKEND_URL: http://mockreceiver:9000
+      GPS_INGEST_SECRET: ${GPS_INGEST_SECRET:?set GPS_INGEST_SECRET}
+      GPS_CONFIG_CACHE: /var/lib/tracker2json/config.json
+      GPS_HTTP_ADDR: ":8080"
+      GPS_LOG_LEVEL: info
+    volumes:
+      - tracker2json-cache:/var/lib/tracker2json
+    depends_on:
+      - mockreceiver
+    # 8080 sengaja tidak dipublish: command API, health, dan metrics internal.
+
+  mockreceiver:
+    build:
+      context: .
+      target: mockreceiver
+    environment:
+      GPS_INGEST_SECRET: ${GPS_INGEST_SECRET:?set GPS_INGEST_SECRET}
+    command:
+      - "-addr=:9000"
+      - "-imei=864717003283581"
+
+volumes:
+  tracker2json-cache:
