@@ -35,7 +35,7 @@ func main() {
 		lon            = flag.Float64("lon", 106.829034, "starting longitude")
 		step           = flag.Float64("step", 0.00005, "latitude drift per position")
 		speed          = flag.Int("speed", 20, "reported speed in km/h")
-		alarm          = flag.String("alarm", "", "send one alarm frame after the first position: sos|tamper|low_battery|geofence_enter|geofence_exit")
+		alarm          = flag.String("alarm", "", "send one alarm frame after the first position: sos|tamper|low_battery")
 	)
 	flag.Parse()
 
@@ -242,10 +242,6 @@ func alarmCodeFor(name string) (byte, error) {
 		return 0x01, nil
 	case "tamper":
 		return 0x02, nil
-	case "geofence_enter":
-		return 0x04, nil
-	case "geofence_exit":
-		return 0x05, nil
 	case "low_battery":
 		return 0x0E, nil
 	default:

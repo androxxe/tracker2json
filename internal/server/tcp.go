@@ -472,26 +472,8 @@ func (s *Server) enqueueEvent(ctx context.Context, imei string, msg gt06.Message
 		Lon:             lon,
 	}
 
-	snap := s.cfg.Snapshot()
-	if snap != nil {
-		device, _ := snap.Device(imei)
-		if device.Fence != nil && (alarm == gt06.AlarmGeofenceEnter || alarm == gt06.AlarmGeofenceExit) {
-			fenceID := device.Fence.FenceID
-			event.FenceID = &fenceID
-			if lat != nil && lon != nil {
-				fact := geo.Evaluate(
-					device.Fence.CenterLat, device.Fence.CenterLon, device.Fence.RadiusM,
-					*lat, *lon,
-				)
-				event.Payload = map[string]any{"distance_m": fact.DistanceM}
-			}
-		}
-	}
 	if msg.Status != nil {
-		if event.Payload == nil {
-			event.Payload = map[string]any{}
-		}
-		event.Payload["alarm_code"] = int(msg.Status.AlarmCode)
+		event.Payload = map[string]any{"alarm_code": int(msg.Status.AlarmCode)}
 	}
 
 	s.events.Enqueue(ctx, event)
@@ -505,11 +487,10 @@ func eventType(a gt06.Alarm) string {
 		return "tamper"
 	case gt06.AlarmLowBattery:
 		return "low_battery"
-	case gt06.AlarmGeofenceEnter:
-		return "geofence_enter"
-	case gt06.AlarmGeofenceExit:
-		return "geofence_exit"
 	default:
+		// Geofence transitions are derived by the backend from fence.inside
+		// on the position stream (ADR 003: gateway reports facts, backend
+		// decides). Device-side fence alarms are not a v0.1 event source.
 		return ""
 	}
 }

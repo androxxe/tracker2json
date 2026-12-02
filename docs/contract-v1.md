@@ -9,6 +9,9 @@
 > **Sync note (2026-12-02):** source hansip sudah memuat §5 (config pull) dan
 > §6 (push invalidation); HMAC command API ada di kedua salinan. Source tetap
 > memuat §9 fase Traccar yang tidak relevan untuk implementasi gateway.
+> Perubahan 2026-12-02: event `geofence_enter`/`geofence_exit` dihapus dari
+> gateway; backend menurunkan transisi dari `fence.inside`. Source hansip
+> perlu disamakan.
 
 ## 1. Versi
 
@@ -102,12 +105,12 @@ Tidak lewat antrean batch. Lihat ADR 002.
   "contract_version": "v1",
   "event_id": "uuid-dari-gateway",
   "imei": "864789012345678",
-  "type": "geofence_exit",
+  "type": "sos_button",
   "occurred_at": "2026-12-01T02:14:35Z",
   "lat": -6.229801,
   "lon": 106.829512,
-  "fence_id": "uuid-fence",
-  "payload": { "distance_m": 12.3 }
+  "fence_id": null,
+  "payload": { "alarm_code": 1 }
 }
 ```
 
@@ -115,9 +118,12 @@ Tidak lewat antrean batch. Lihat ADR 002.
 |---|---|
 | `sos_button` | Tertinggi |
 | `tamper` | Tinggi |
-| `geofence_exit` | Tinggi |
-| `geofence_enter` | Normal |
 | `low_battery` | Normal |
+
+Gateway hanya mengirim event yang berasal dari device. Transisi
+`geofence_enter`/`geofence_exit` **tidak** dipancarkan gateway: backend
+menurunkannya dari `fence.inside` + `fence.fence_id` pada stream posisi.
+Ini menjaga ADR 003: gateway mengirim fakta, backend memutuskan alert.
 
 Idempotensi: `event_id` unik di sisi gateway.
 

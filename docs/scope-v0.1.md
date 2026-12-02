@@ -26,7 +26,7 @@ kasus satu protokol + backend sendiri**.
 | ACK | Wajib per frame. Tanpa ACK device retransmit terus |
 | Session | `map[imei]*conn`, cleanup koneksi mati, deteksi IMEI duplikat |
 | Forward | `POST` JSON per posisi ke `/api/gps/v1/positions` + HMAC |
-| Event | `POST` JSON ke `/api/gps/v1/events` (fence, SOS fisik, tamper, low battery) |
+| Event | `POST` JSON ke `/api/gps/v1/events` (SOS fisik, tamper, low battery). Transisi fence diturunkan backend dari `fence.inside` di stream posisi |
 | Config | `GET /api/gps/v1/config` (polling 5 menit + ETag), cache JSON lokal, fail-closed |
 | Config reload | `POST /api/v1/config/reload` — push invalidation dari backend |
 | Command API | `POST /api/v1/commands/{imei}`: `set_interval`, `sleep`, `wake`, `locate_now`, `reboot` |

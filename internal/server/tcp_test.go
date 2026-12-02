@@ -409,6 +409,45 @@ func TestHexCaptureRecordsFrames(t *testing.T) {
 	}
 }
 
+func TestDeviceFenceAlarmDoesNotEmitEvent(t *testing.T) {
+	h := startServer(t, &fakeConfig{snap: testSnapshot(t)})
+	conn := dial(t, h.addr)
+	login(t, conn)
+
+	// Device-side fence alarm: gateway still forwards the position fact, but
+	// does not emit geofence events; the backend derives transitions.
+	frame, err := gt06.BuildAlarm(2, gt06.AlarmInput{
+		At:         time.Now(),
+		Latitude:   -6.2399,
+		Longitude:  106.8290,
+		SpeedKMH:   10,
+		GPSFix:     true,
+		Satellites: 7,
+		AlarmCode:  0x05,
+		Voltage:    5,
+		GSMSignal:  3,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Write(frame); err != nil {
+		t.Fatal(err)
+	}
+	readFrame(t, conn)
+
+	select {
+	case <-h.posCh:
+	case <-time.After(2 * time.Second):
+		t.Fatal("position not forwarded")
+	}
+
+	select {
+	case e := <-h.evtCh:
+		t.Fatalf("unexpected geofence event: %+v", e)
+	case <-time.After(200 * time.Millisecond):
+	}
+}
+
 func TestShutdownClosesPreLoginConnection(t *testing.T) {
 	h := startServer(t, &fakeConfig{snap: testSnapshot(t)})
 	conn := dial(t, h.addr) // connected but never sent login
