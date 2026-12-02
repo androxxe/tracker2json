@@ -5,6 +5,11 @@
 > **Authoritative source:** repo backend (`hansip`),
 > `specs/hansip/api/gps-gateway-contract.md`. Salinan ini untuk implementasi
 > gateway. Perubahan kontrak wajib disinkronkan ke dua tempat.
+>
+> **Sync note (2026-12-02):** source hansip belum memuat §5 (config pull) dan
+> §6 (push invalidation); salinan ini menambahkannya sesuai ADR 003. Backend
+> harus menambahkan kedua bagian itu sebelum pilot. HMAC command API di §7
+> sudah disamakan dengan source.
 
 ## 1. Versi
 
@@ -212,6 +217,7 @@ v0.1 — itu state yang harus dijaga tanpa manfaat.
 
 ```
 POST http://<gateway>:8080/api/v1/commands/{imei}
+X-Gps-Timestamp / X-Gps-Signature (HMAC sama, secret sama)
 ```
 
 ```json

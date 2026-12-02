@@ -127,9 +127,16 @@ Default is off; nothing is written unless `GPS_CAPTURE_HEX` is set.
 ## Command API
 
 ```bash
+BODY='{"command":"set_interval","params":{"seconds":30},"request_id":"uuid"}'
+TS=$(date +%s)
+HEX=$(printf %s "$BODY" | xxd -p | tr -d '\n')
+SIG=$(printf '%s.%s' "$TS" "$HEX" | openssl dgst -sha256 -hmac "$GPS_INGEST_SECRET" -hex | awk '{print $NF}')
+
 curl -s -X POST http://127.0.0.1:8080/api/v1/commands/864717003283581 \
   -H 'Content-Type: application/json' \
-  -d '{"command":"set_interval","params":{"seconds":30},"request_id":"uuid"}'
+  -H "X-Gps-Timestamp: $TS" \
+  -H "X-Gps-Signature: $SIG" \
+  -d "$BODY"
 ```
 
 | Command | Params | Default device text |
@@ -160,9 +167,9 @@ curl -s -X POST http://127.0.0.1:8080/api/v1/commands/864717003283581 \
 Offline devices receive the command on their next login. The response is `202`
 with `delivered:false`; online devices return `200` with `delivered:true`.
 
-> **No auth on the command API in contract v1.** The contract only defines HMAC
-> for gateway→backend calls and the config reload push. Keep `:8080` on a
-> private network; it is not meant for public exposure.
+> **Command API uses the same HMAC as config reload.** The backend must send
+> `X-Gps-Timestamp` and `X-Gps-Signature` over the raw body. Keep `:8080` on a
+> private network even with HMAC.
 
 ## Architecture
 

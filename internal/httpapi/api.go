@@ -267,6 +267,18 @@ func (s *Server) handleCommand(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusRequestEntityTooLarge, response{Error: true, Message: "body_too_large"})
 		return
 	}
+	if err := backend.VerifyTimestampSignature(
+		s.secret,
+		r.Header.Get(backend.HeaderTimestamp),
+		r.Header.Get(backend.HeaderSignature),
+		body,
+		s.now(),
+		backend.MaxClockSkew,
+	); err != nil {
+		s.log.Warn("command rejected", "error", err)
+		writeJSON(w, http.StatusUnauthorized, response{Error: true, Message: "unauthorized"})
+		return
+	}
 
 	var req struct {
 		Command   string          `json:"command"`

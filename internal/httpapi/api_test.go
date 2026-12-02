@@ -285,6 +285,18 @@ func TestCommandOfflineQueues(t *testing.T) {
 	}
 }
 
+func TestCommandRequiresHMAC(t *testing.T) {
+	h := newHarness(t)
+	h.loadConfig(t)
+	req := httptest.NewRequest(http.MethodPost,
+		"/api/v1/commands/"+testIMEI, strings.NewReader(`{"command":"locate_now","params":{}}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := do(t, h.api.Handler(), req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d body=%s", rec.Code, rec.Body)
+	}
+}
+
 func TestCommandRejectsUnknownIMEI(t *testing.T) {
 	h := newHarness(t)
 	h.loadConfig(t)
