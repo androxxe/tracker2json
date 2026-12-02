@@ -247,6 +247,94 @@ func TestBuildLocationRoundTrip(t *testing.T) {
 	}
 }
 
+func TestBuildAlarmRoundTrip(t *testing.T) {
+	ignition := true
+	at := time.Date(2026, 12, 1, 2, 14, 30, 0, time.UTC)
+
+	cases := []struct {
+		name string
+		code byte
+		want Alarm
+	}{
+		{"sos", 0x01, AlarmSOS},
+		{"tamper", 0x02, AlarmTamper},
+		{"geofence_enter", 0x04, AlarmGeofenceEnter},
+		{"geofence_exit", 0x05, AlarmGeofenceExit},
+		{"low_battery", 0x0E, AlarmLowBattery},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := BuildAlarm(77, AlarmInput{
+				At:         at,
+				Latitude:   -6.229745,
+				Longitude:  106.829034,
+				SpeedKMH:   12,
+				Course:     90,
+				GPSFix:     true,
+				Satellites: 9,
+				Ignition:   &ignition,
+				LBS:        &LBS{MCC: 510, MNC: 10, LAC: 1234, CellID: 56789},
+				AlarmCode:  tc.code,
+				Voltage:    6,
+				GSMSignal:  3,
+			})
+			if err != nil {
+				t.Fatalf("BuildAlarm: %v", err)
+			}
+
+			f := parseOne(t, raw)
+			if f.Protocol != 0x16 {
+				t.Errorf("protocol = %#x", f.Protocol)
+			}
+			msg, err := Decode(f, time.UTC)
+			if err != nil {
+				t.Fatalf("Decode: %v", err)
+			}
+			loc := msg.Location
+			if loc == nil {
+				t.Fatal("location is nil")
+			}
+			if loc.Alarm != tc.want {
+				t.Errorf("alarm = %v, want %v", loc.Alarm, tc.want)
+			}
+			if loc.Status == nil || loc.Status.AlarmCode != tc.code {
+				t.Errorf("alarm code not preserved: %+v", loc.Status)
+			}
+			if loc.Latitude == nil || loc.Longitude == nil {
+				t.Error("coordinates missing")
+			}
+			if !loc.IgnitionKnown || !loc.Ignition {
+				t.Errorf("ignition = %v/%v", loc.IgnitionKnown, loc.Ignition)
+			}
+			if f.Serial != 77 {
+				t.Errorf("serial = %d", f.Serial)
+			}
+		})
+	}
+}
+
+func TestBuildAlarmWithoutLBS(t *testing.T) {
+	raw, err := BuildAlarm(9, AlarmInput{
+		At:         time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC),
+		Latitude:   -6.2,
+		Longitude:  106.8,
+		GPSFix:     true,
+		Satellites: 5,
+		AlarmCode:  0x01,
+	})
+	if err != nil {
+		t.Fatalf("BuildAlarm: %v", err)
+	}
+	msg, err := Decode(parseOne(t, raw), time.UTC)
+	if err != nil {
+		t.Fatalf("Decode: %v", err)
+	}
+	if msg.Location == nil || msg.Location.Alarm != AlarmSOS {
+		t.Fatalf("alarm = %+v", msg.Location)
+	}
+}
+
 func TestBuildCommandRoundTrip(t *testing.T) {
 	raw, err := BuildCommand(7, "DWXX#")
 	if err != nil {

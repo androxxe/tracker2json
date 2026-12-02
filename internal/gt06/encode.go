@@ -83,6 +83,26 @@ type LocationInput struct {
 
 // BuildLocation constructs a 0x12 location frame for the simulator and tests.
 func BuildLocation(serial uint16, in LocationInput) ([]byte, error) {
+	content, err := locationContent(in)
+	if err != nil {
+		return nil, err
+	}
+	if in.LBS != nil {
+		content = append(content, encodeLBS(*in.LBS)...)
+	} else {
+		content = append(content, make([]byte, fixedLBSLength)...)
+	}
+
+	body := make([]byte, 0, 1+len(content)+2)
+	body = append(body, 0x12)
+	body = append(body, content...)
+	body = append(body, byte(serial>>8), byte(serial))
+	return buildFrame(body), nil
+}
+
+// locationContent builds the payload shared by 0x12 and 0x16 frames, without
+// the 0x16 LBS length prefix and terminal-info block.
+func locationContent(in LocationInput) ([]byte, error) {
 	if math.Abs(in.Latitude) > 90 || math.Abs(in.Longitude) > 180 {
 		return nil, fmt.Errorf("gt06: coordinate out of range")
 	}
@@ -128,21 +148,84 @@ func BuildLocation(serial uint16, in LocationInput) ([]byte, error) {
 	}
 	binary.BigEndian.PutUint16(buf[:2], flags)
 	content = append(content, buf[0], buf[1])
+	return content, nil
+}
 
-	if in.LBS != nil {
-		binary.BigEndian.PutUint16(buf[:2], in.LBS.MCC)
-		content = append(content, buf[0], buf[1])
-		content = append(content, byte(in.LBS.MNC))
-		binary.BigEndian.PutUint16(buf[:2], uint16(in.LBS.LAC))
-		content = append(content, buf[0], buf[1])
-		content = append(content,
-			byte(in.LBS.CellID>>16), byte(in.LBS.CellID>>8), byte(in.LBS.CellID))
-	} else {
-		content = append(content, make([]byte, fixedLBSLength)...)
+func encodeLBS(lbs LBS) []byte {
+	out := make([]byte, 0, fixedLBSLength)
+	var buf [4]byte
+	binary.BigEndian.PutUint16(buf[:2], lbs.MCC)
+	out = append(out, buf[0], buf[1])
+	out = append(out, byte(lbs.MNC))
+	binary.BigEndian.PutUint16(buf[:2], uint16(lbs.LAC))
+	out = append(out, buf[0], buf[1])
+	out = append(out,
+		byte(lbs.CellID>>16), byte(lbs.CellID>>8), byte(lbs.CellID))
+	return out
+}
+
+// AlarmInput describes a synthetic 0x16 alarm frame.
+type AlarmInput struct {
+	At         time.Time
+	Latitude   float64
+	Longitude  float64
+	SpeedKMH   int
+	Course     int
+	GPSFix     bool
+	Satellites int
+	Ignition   *bool
+	LBS        *LBS
+	AlarmCode  byte
+	Voltage    int
+	GSMSignal  int
+}
+
+// BuildAlarm constructs a 0x16 alarm frame for the simulator and tests.
+//
+// The frame carries position data, an LBS block, and a terminal-info block
+// whose alarm code is what the decoder maps to sos/tamper/geofence/low-battery.
+func BuildAlarm(serial uint16, in AlarmInput) ([]byte, error) {
+	content, err := locationContent(LocationInput{
+		At:         in.At,
+		Latitude:   in.Latitude,
+		Longitude:  in.Longitude,
+		SpeedKMH:   in.SpeedKMH,
+		Course:     in.Course,
+		GPSFix:     in.GPSFix,
+		Satellites: in.Satellites,
+		Ignition:   in.Ignition,
+		LBS:        in.LBS,
+	})
+	if err != nil {
+		return nil, err
 	}
 
+	lbs := LBS{}
+	if in.LBS != nil {
+		lbs = *in.LBS
+	}
+	lbsBytes := encodeLBS(lbs)
+
+	status := byte(0x00)
+	if in.GPSFix {
+		status |= 0x40
+	}
+	if in.Ignition != nil && *in.Ignition {
+		status |= 0x02
+	}
+
+	content = append(content, byte(len(lbsBytes)+1)) // length includes itself
+	content = append(content, lbsBytes...)
+	content = append(content,
+		status,
+		byte(in.Voltage),
+		byte(in.GSMSignal),
+		in.AlarmCode,
+		0x02, // language: English
+	)
+
 	body := make([]byte, 0, 1+len(content)+2)
-	body = append(body, 0x12)
+	body = append(body, 0x16)
 	body = append(body, content...)
 	body = append(body, byte(serial>>8), byte(serial))
 	return buildFrame(body), nil

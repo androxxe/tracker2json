@@ -35,8 +35,15 @@ func main() {
 		lon            = flag.Float64("lon", 106.829034, "starting longitude")
 		step           = flag.Float64("step", 0.00005, "latitude drift per position")
 		speed          = flag.Int("speed", 20, "reported speed in km/h")
+		alarm          = flag.String("alarm", "", "send one alarm frame after the first position: sos|tamper|low_battery|geofence_enter|geofence_exit")
 	)
 	flag.Parse()
+
+	alarmCode, err := alarmCodeFor(*alarm)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "alarm: %v\n", err)
+		os.Exit(2)
+	}
 
 	if *conns <= 0 {
 		fmt.Fprintln(os.Stderr, "conns must be positive")
@@ -81,7 +88,7 @@ func main() {
 				return
 			case <-time.After(time.Duration(rand.Int64N(int64(500 * time.Millisecond)))):
 			}
-			runDevice(ctx, *addr, deviceIMEI, *interval, *lat, *lon, *step, *speed, *reconnectEvery, st)
+			runDevice(ctx, *addr, deviceIMEI, *interval, *lat, *lon, *step, *speed, *reconnectEvery, alarmCode, st)
 		}(i)
 	}
 
@@ -106,9 +113,9 @@ func main() {
 }
 
 func runDevice(ctx context.Context, addr, imei string, interval time.Duration,
-	startLat, startLon, step float64, speed int, reconnectEvery time.Duration, st *stats) {
+	startLat, startLon, step float64, speed int, reconnectEvery time.Duration, alarm byte, st *stats) {
 	for ctx.Err() == nil {
-		if !runSession(ctx, addr, imei, interval, startLat, startLon, step, speed, reconnectEvery, st) {
+		if !runSession(ctx, addr, imei, interval, startLat, startLon, step, speed, reconnectEvery, alarm, st) {
 			select {
 			case <-ctx.Done():
 				return
@@ -120,7 +127,7 @@ func runDevice(ctx context.Context, addr, imei string, interval time.Duration,
 
 // runSession returns true when the session ended cleanly at context cancel.
 func runSession(ctx context.Context, addr, imei string, interval time.Duration,
-	startLat, startLon, step float64, speed int, reconnectEvery time.Duration, st *stats) bool {
+	startLat, startLon, step float64, speed int, reconnectEvery time.Duration, alarm byte, st *stats) bool {
 	conn, err := dialWithContext(ctx, addr)
 	if err != nil {
 		st.errors.Add(1)
@@ -154,6 +161,7 @@ func runSession(ctx context.Context, addr, imei string, interval time.Duration,
 
 	serial := uint16(2)
 	lat, lon := startLat, startLon
+	alarmSent := false
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
@@ -195,7 +203,53 @@ func runSession(ctx context.Context, addr, imei string, interval time.Duration,
 				return false
 			}
 			st.sent.Add(1)
+
+			if alarm != 0 && !alarmSent {
+				alarmSent = true
+				serial++
+				alarmFrame, err := gt06.BuildAlarm(serial, gt06.AlarmInput{
+					At:         time.Now().UTC(),
+					Latitude:   lat,
+					Longitude:  lon,
+					SpeedKMH:   speed,
+					Course:     90,
+					GPSFix:     true,
+					Satellites: 9,
+					LBS:        &gt06.LBS{MCC: 510, MNC: 10, LAC: 1234, CellID: 56789},
+					AlarmCode:  alarm,
+					Voltage:    6,
+					GSMSignal:  3,
+				})
+				if err != nil {
+					st.errors.Add(1)
+					continue
+				}
+				if _, err := conn.Write(alarmFrame); err != nil {
+					st.errors.Add(1)
+					return false
+				}
+				st.sent.Add(1)
+			}
 		}
+	}
+}
+
+func alarmCodeFor(name string) (byte, error) {
+	switch name {
+	case "":
+		return 0, nil
+	case "sos":
+		return 0x01, nil
+	case "tamper":
+		return 0x02, nil
+	case "geofence_enter":
+		return 0x04, nil
+	case "geofence_exit":
+		return 0x05, nil
+	case "low_battery":
+		return 0x0E, nil
+	default:
+		return 0, fmt.Errorf("unknown alarm %q", name)
 	}
 }
 
