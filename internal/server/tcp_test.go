@@ -283,8 +283,14 @@ func TestPendingCommandDeliveredOnLogin(t *testing.T) {
 	if got := string(cmdFrame.Content[5 : 5+len("DWXX#")]); got != "DWXX#" {
 		t.Fatalf("command text = %q", got)
 	}
-	if h.cmds.Len() != 0 {
-		t.Fatalf("pending = %d", h.cmds.Len())
+	// Deliver writes the frame before it updates the pending accounting; the
+	// device can observe the frame first.
+	deadline := time.Now().Add(time.Second)
+	for h.cmds.Len() != 0 {
+		if time.Now().After(deadline) {
+			t.Fatalf("pending = %d", h.cmds.Len())
+		}
+		time.Sleep(time.Millisecond)
 	}
 }
 
