@@ -6,10 +6,9 @@
 > `specs/hansip/api/gps-gateway-contract.md`. Salinan ini untuk implementasi
 > gateway. Perubahan kontrak wajib disinkronkan ke dua tempat.
 >
-> **Sync note (2026-12-02):** source hansip belum memuat §5 (config pull) dan
-> §6 (push invalidation); salinan ini menambahkannya sesuai ADR 003. Backend
-> harus menambahkan kedua bagian itu sebelum pilot. HMAC command API di §7
-> sudah disamakan dengan source.
+> **Sync note (2026-12-02):** source hansip sudah memuat §5 (config pull) dan
+> §6 (push invalidation); HMAC command API ada di kedua salinan. Source tetap
+> memuat §9 fase Traccar yang tidak relevan untuk implementasi gateway.
 
 ## 1. Versi
 
