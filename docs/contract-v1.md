@@ -87,6 +87,12 @@ Satu posisi per request. Gateway **tidak** batch (lihat ADR 002).
 | `fence` | Tidak | **Fakta geometri**, bukan keputusan. `null` bila config tak tersedia |
 | `config_version` | Tidak | Versi config yang dipakai saat menghitung `fence` |
 
+Respons sukses: `200 { error:false, data:{ accepted:true, duplicate:false } }`.
+Saat Redis buffer aktif, `duplicate:false` berarti "diterima ke buffer", **bukan**
+jaminan baris baru: dedupe `(imei, msg_serial, device_at)` terjadi saat flush.
+Retry tetap aman; backend tidak boleh menganggap `duplicate:false` sebagai
+bukti insert final.
+
 `fence: null` berarti gateway tidak punya config — backend wajib menghitung
 sendiri, bukan menganggap "di dalam".
 
