@@ -1,0 +1,7 @@
+/dist/
+/bin/
+/config.json
+*.hexcap
+/captures/
+*.test
+.DS_Store

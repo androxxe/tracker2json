@@ -1,0 +1,10 @@
+.git
+.github
+.agents
+docs
+dist
+bin
+*.md
+*.test
+config.json
+.DS_Store
