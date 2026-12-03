@@ -27,11 +27,12 @@ const (
 	maxResponseBytes = 64 << 10
 )
 
-// Fence is the geometry fact attached to a position.
+// Fence is the geometry fact attached to a position. Distance is omitted for
+// polygons because v1 only requires the inside fact.
 type Fence struct {
-	FenceID   string  `json:"fence_id"`
-	Inside    bool    `json:"inside"`
-	DistanceM float64 `json:"distance_m"`
+	FenceID   string   `json:"fence_id"`
+	Inside    bool     `json:"inside"`
+	DistanceM *float64 `json:"distance_m,omitempty"`
 }
 
 // Position mirrors POST /api/gps/v1/positions.

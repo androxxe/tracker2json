@@ -24,6 +24,8 @@ func configJSON(version string, devices int) string {
 	return `{"contract_version":"v1","config_version":"` + version + `","generated_at":"2026-12-01T10:00:00Z","devices":[` + device + `]}`
 }
 
+const polygonConfigJSON = `{"contract_version":"v1","config_version":"poly-v1","generated_at":"2026-12-01T10:00:00Z","devices":[{"imei":"864789012345678","cluster_id":"c1","fence":{"fence_id":"poly-1","type":"polygon","points":[{"lat":-6.228,"lon":106.827},{"lat":-6.228,"lon":106.831},{"lat":-6.232,"lon":106.831}]}}]}`
+
 type harness struct {
 	m      *Manager
 	srv    *httptest.Server
@@ -156,6 +158,26 @@ func TestReloadSameVersionSkipsFetch(t *testing.T) {
 	}
 	if requests != before {
 		t.Fatalf("reload performed an HTTP fetch")
+	}
+}
+
+func TestPolygonConfigRefresh(t *testing.T) {
+	h := newHarness(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(polygonConfigJSON))
+	})
+	res, err := h.m.Refresh(context.Background())
+	if err != nil {
+		t.Fatalf("Refresh: %v", err)
+	}
+	if !res.Refreshed || res.Version != "poly-v1" {
+		t.Fatalf("result = %+v", res)
+	}
+	device, ok := h.m.Snapshot().Device("864789012345678")
+	if !ok || device.Fence == nil || device.Fence.Type != store.FencePolygon {
+		t.Fatalf("device = %+v", device)
+	}
+	if len(device.Fence.Points) != 3 {
+		t.Fatalf("points = %d", len(device.Fence.Points))
 	}
 }
 

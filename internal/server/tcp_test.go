@@ -49,6 +49,35 @@ func testSnapshot(t *testing.T) *store.Snapshot {
 	return snap
 }
 
+func testPolygonSnapshot(t *testing.T) *store.Snapshot {
+	t.Helper()
+	payload := `{
+	  "contract_version":"v1",
+	  "config_version":"sha256:poly",
+	  "generated_at":"2026-12-01T10:00:00Z",
+	  "devices":[{
+	    "imei":"` + testIMEI + `",
+	    "cluster_id":"c1",
+	    "fence":{
+	      "fence_id":"poly-1",
+	      "type":"polygon",
+	      "points":[
+	        {"lat":-6.2280,"lon":106.8270},
+	        {"lat":-6.2280,"lon":106.8310},
+	        {"lat":-6.2320,"lon":106.8310},
+	        {"lat":-6.2320,"lon":106.8270}
+	      ]
+	    }
+	  }]
+	}`
+	snap, err := store.Parse([]byte(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap.LoadedAt = time.Now()
+	return snap
+}
+
 type harness struct {
 	srv     *Server
 	addr    string
@@ -406,6 +435,52 @@ func TestHexCaptureRecordsFrames(t *testing.T) {
 	}
 	if !strings.Contains(content, " TX 7878") {
 		t.Fatalf("capture missing TX ACK: %q", content)
+	}
+}
+
+func TestPolygonFenceInsideFlag(t *testing.T) {
+	h := startServer(t, &fakeConfig{snap: testPolygonSnapshot(t)})
+	conn := dial(t, h.addr)
+	login(t, conn)
+
+	tests := []struct {
+		name   string
+		serial uint16
+		lat    float64
+		lon    float64
+		inside bool
+	}{
+		{"inside", 2, -6.2300, 106.8290, true},
+		{"outside", 3, -6.2400, 106.8290, false},
+		{"edge", 4, -6.2300, 106.8270, true},
+	}
+	for _, tt := range tests {
+		loc, err := gt06.BuildLocation(tt.serial, gt06.LocationInput{
+			At: time.Now(), Latitude: tt.lat, Longitude: tt.lon,
+			GPSFix: true, Satellites: 8,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := conn.Write(loc); err != nil {
+			t.Fatal(err)
+		}
+		readFrame(t, conn)
+
+		select {
+		case p := <-h.posCh:
+			if p.Fence == nil || p.Fence.FenceID != "poly-1" {
+				t.Fatalf("%s: fence = %+v", tt.name, p.Fence)
+			}
+			if p.Fence.Inside != tt.inside {
+				t.Fatalf("%s: inside = %v, want %v", tt.name, p.Fence.Inside, tt.inside)
+			}
+			if p.Fence.DistanceM != nil {
+				t.Fatalf("%s: polygon should omit distance", tt.name)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("%s: position not forwarded", tt.name)
+		}
 	}
 }
 

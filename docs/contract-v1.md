@@ -84,7 +84,7 @@ Satu posisi per request. Gateway **tidak** batch (lihat ADR 002).
 | `battery_v` | Tidak | Bila device melapor |
 | `trip_id` | Tidak | Diisi bila gateway menghitung trip (v0.2+) |
 | `motion` | Tidak | `parked` \| `moving` |
-| `fence` | Tidak | **Fakta geometri**, bukan keputusan. `null` bila config tak tersedia |
+| `fence` | Tidak | **Fakta geometri**, bukan keputusan. `{fence_id, inside, distance_m?}`. `distance_m` hanya untuk circle; polygon boleh omit. `null` bila config tak tersedia |
 | `config_version` | Tidak | Versi config yang dipakai saat menghitung `fence` |
 
 Respons sukses: `200 { error:false, data:{ accepted:true, duplicate:false } }`.
@@ -152,15 +152,41 @@ berlaku untuk tiap device — gateway tidak tahu konsep default vs override.
       "imei": "864789012345678",
       "cluster_id": "uuid",
       "fence": {
-        "fence_id": "uuid",
+        "fence_id": "uuid-circle",
+        "type": "circle",
         "center_lat": -6.2297,
         "center_lon": 106.8290,
         "radius_m": 500
+      }
+    },
+    {
+      "imei": "864789012345679",
+      "cluster_id": "uuid",
+      "fence": {
+        "fence_id": "uuid-polygon",
+        "type": "polygon",
+        "points": [
+          { "lat": -6.2280, "lon": 106.8270 },
+          { "lat": -6.2280, "lon": 106.8310 },
+          { "lat": -6.2320, "lon": 106.8310 },
+          { "lat": -6.2320, "lon": 106.8270 }
+        ]
       }
     }
   ]
 }
 ```
+
+Aturan fence:
+
+| Aspek | Nilai |
+|---|---|
+| Tipe | `circle` atau `polygon`; satu fence per device, tidak campuran |
+| Tanpa `type` | Diperlakukan `circle` (kompatibilitas config lama) |
+| Circle | `center_lat`, `center_lon`, `radius_m`; haversine |
+| Polygon | `points` 3–200, urutan bebas, tertutup implisit |
+| Tepi/verteks | Titik tepat di tepi atau verteks = **di dalam** (toleransi ~1e-8 derajat) |
+| Invalid | Config ditolak utuh, snapshot lama dipertahankan, fail-closed bila belum ada cache |
 
 | Aturan | Nilai |
 |---|---|
@@ -173,7 +199,8 @@ berlaku untuk tiap device — gateway tidak tahu konsep default vs override.
 | `fence` null untuk device | gateway kirim `fence: null`, backend hitung sendiri |
 
 `config_version` = hash isi config, bukan timestamp. Dua config identik =
-versi sama, tidak memicu reload.
+versi sama, tidak memicu reload. Backend wajib mengubah versi bila daftar
+device **atau geometri fence** berubah.
 
 ## 6. Push invalidation
 

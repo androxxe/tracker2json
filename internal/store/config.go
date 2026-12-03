@@ -17,13 +17,27 @@ const ContractVersion = "v1"
 // ErrInvalidConfig marks a config snapshot that must not be swapped in.
 var ErrInvalidConfig = errors.New("config: invalid snapshot")
 
-// Fence is the effective circular fence the backend resolved for a device.
+// Fence kinds supported by config v1.
+const (
+	FenceCircle  = "circle"
+	FencePolygon = "polygon"
+)
+
+// Point is one polygon vertex.
+type Point struct {
+	Lat float64 `json:"lat"`
+	Lon float64 `json:"lon"`
+}
+
+// Fence is the effective fence the backend resolved for a device.
 // The gateway treats it as read-only geometry.
 type Fence struct {
 	FenceID   string  `json:"fence_id"`
-	CenterLat float64 `json:"center_lat"`
-	CenterLon float64 `json:"center_lon"`
-	RadiusM   float64 `json:"radius_m"`
+	Type      string  `json:"type,omitempty"`
+	CenterLat float64 `json:"center_lat,omitempty"`
+	CenterLon float64 `json:"center_lon,omitempty"`
+	RadiusM   float64 `json:"radius_m,omitempty"`
+	Points    []Point `json:"points,omitempty"`
 }
 
 // Device is one allowlisted tracker.
@@ -137,14 +151,42 @@ func validateFence(f *Fence) error {
 	if f.FenceID == "" || len(f.FenceID) > 128 {
 		return errors.New("fence_id missing or too long")
 	}
-	if math.IsNaN(f.CenterLat) || f.CenterLat < -90 || f.CenterLat > 90 {
-		return errors.New("center_lat out of range")
+	if f.Type == "" {
+		// Compatibility with configs produced before fence type existed.
+		f.Type = FenceCircle
 	}
-	if math.IsNaN(f.CenterLon) || f.CenterLon < -180 || f.CenterLon > 180 {
-		return errors.New("center_lon out of range")
-	}
-	if math.IsNaN(f.RadiusM) || f.RadiusM <= 0 {
-		return errors.New("radius_m must be positive")
+
+	switch f.Type {
+	case FenceCircle:
+		if len(f.Points) > 0 {
+			return errors.New("circle fence must not carry points")
+		}
+		if math.IsNaN(f.CenterLat) || f.CenterLat < -90 || f.CenterLat > 90 {
+			return errors.New("center_lat out of range")
+		}
+		if math.IsNaN(f.CenterLon) || f.CenterLon < -180 || f.CenterLon > 180 {
+			return errors.New("center_lon out of range")
+		}
+		if math.IsNaN(f.RadiusM) || f.RadiusM <= 0 {
+			return errors.New("radius_m must be positive")
+		}
+	case FencePolygon:
+		if f.RadiusM != 0 || f.CenterLat != 0 || f.CenterLon != 0 {
+			return errors.New("polygon fence must not carry circle fields")
+		}
+		if len(f.Points) < 3 || len(f.Points) > 200 {
+			return fmt.Errorf("polygon needs 3-200 points, got %d", len(f.Points))
+		}
+		for i, p := range f.Points {
+			if math.IsNaN(p.Lat) || p.Lat < -90 || p.Lat > 90 {
+				return fmt.Errorf("points[%d].lat out of range", i)
+			}
+			if math.IsNaN(p.Lon) || p.Lon < -180 || p.Lon > 180 {
+				return fmt.Errorf("points[%d].lon out of range", i)
+			}
+		}
+	default:
+		return fmt.Errorf("unknown fence type %q", f.Type)
 	}
 	return nil
 }

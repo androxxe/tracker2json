@@ -113,3 +113,11 @@ karena gateway belum refresh.
 - Gateway wajib punya volume kecil untuk cache config, atau menerima start
   fail-closed setelah restart saat backend down.
 - Perubahan fence punya dua jalur propagasi; keduanya harus diuji.
+
+## Update 2026-12-03 — polygon
+
+Kontrak config sekarang mendukung `type: circle` atau `type: polygon` per
+device. Circle tetap haversine; polygon memakai ray casting even-odd dengan
+tepi/verteks inclusive. Gateway hanya menghitung fakta `inside`; keputusan
+alert tetap di backend. Field tanpa `type` tetap dibaca sebagai circle untuk
+kompatibilitas config lama.

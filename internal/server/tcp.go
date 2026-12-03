@@ -436,14 +436,27 @@ func (s *Server) enqueuePosition(ctx context.Context, peer *session.Peer, serial
 	}
 
 	if device.Fence != nil && loc.Latitude != nil && loc.Longitude != nil {
-		fact := geo.Evaluate(
-			device.Fence.CenterLat, device.Fence.CenterLon, device.Fence.RadiusM,
-			*loc.Latitude, *loc.Longitude,
-		)
-		p.Fence = &forward.Fence{
-			FenceID:   device.Fence.FenceID,
-			Inside:    fact.Inside,
-			DistanceM: fact.DistanceM,
+		switch device.Fence.Type {
+		case store.FenceCircle:
+			fact := geo.Evaluate(
+				device.Fence.CenterLat, device.Fence.CenterLon, device.Fence.RadiusM,
+				*loc.Latitude, *loc.Longitude,
+			)
+			distance := fact.DistanceM
+			p.Fence = &forward.Fence{
+				FenceID:   device.Fence.FenceID,
+				Inside:    fact.Inside,
+				DistanceM: &distance,
+			}
+		case store.FencePolygon:
+			points := make([]geo.Point, 0, len(device.Fence.Points))
+			for _, point := range device.Fence.Points {
+				points = append(points, geo.Point{Lat: point.Lat, Lon: point.Lon})
+			}
+			p.Fence = &forward.Fence{
+				FenceID: device.Fence.FenceID,
+				Inside:  geo.PointInPolygon(points, *loc.Latitude, *loc.Longitude),
+			}
 		}
 	}
 

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -167,6 +168,39 @@ func TestBackendErrorEnvelopeIsFailure(t *testing.T) {
 	}
 	if calls.Load() != 1 {
 		t.Fatalf("calls = %d, want 1", calls.Load())
+	}
+}
+
+func TestPositionFenceJSON(t *testing.T) {
+	payload := Position{
+		ContractVersion: ContractVersion,
+		IMEI:            "864789012345678",
+		Fence:           &Fence{FenceID: "poly-1", Inside: true},
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(body, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	fence, ok := decoded["fence"].(map[string]any)
+	if !ok {
+		t.Fatalf("fence = %v", decoded["fence"])
+	}
+	if fence["inside"] != true || fence["fence_id"] != "poly-1" {
+		t.Fatalf("fence = %v", fence)
+	}
+	if _, exists := fence["distance_m"]; exists {
+		t.Fatalf("polygon distance should be omitted: %v", fence)
+	}
+
+	distance := 42.5
+	payload.Fence = &Fence{FenceID: "circle-1", Inside: false, DistanceM: &distance}
+	body, _ = json.Marshal(payload)
+	if !strings.Contains(string(body), `"distance_m":42.5`) {
+		t.Fatalf("circle distance missing: %s", body)
 	}
 }
 

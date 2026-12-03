@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -19,6 +20,28 @@ const validConfig = `{
         "center_lat": -6.2297,
         "center_lon": 106.8290,
         "radius_m": 500
+      }
+    }
+  ]
+}`
+
+const polygonConfig = `{
+  "contract_version": "v1",
+  "config_version": "sha256:poly",
+  "generated_at": "2026-12-01T10:00:00Z",
+  "devices": [
+    {
+      "imei": "864789012345679",
+      "cluster_id": "cluster-2",
+      "fence": {
+        "fence_id": "fence-poly",
+        "type": "polygon",
+        "points": [
+          {"lat": -6.2280, "lon": 106.8270},
+          {"lat": -6.2280, "lon": 106.8310},
+          {"lat": -6.2320, "lon": 106.8310},
+          {"lat": -6.2320, "lon": 106.8270}
+        ]
       }
     }
   ]
@@ -57,6 +80,65 @@ func TestParseRejects(t *testing.T) {
 				t.Fatalf("err = %v, want ErrInvalidConfig", err)
 			}
 		})
+	}
+}
+
+func TestParsePolygonConfig(t *testing.T) {
+	s, err := Parse([]byte(polygonConfig))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	d, ok := s.Device("864789012345679")
+	if !ok || d.Fence == nil {
+		t.Fatal("device/fence missing")
+	}
+	if d.Fence.Type != FencePolygon || len(d.Fence.Points) != 4 {
+		t.Fatalf("fence = %+v", d.Fence)
+	}
+	if d.Fence.RadiusM != 0 || d.Fence.CenterLat != 0 {
+		t.Fatalf("polygon carried circle fields: %+v", d.Fence)
+	}
+}
+
+func TestParseLegacyFenceDefaultsToCircle(t *testing.T) {
+	s, err := Parse([]byte(validConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, _ := s.Device("864789012345678")
+	if d.Fence.Type != FenceCircle {
+		t.Fatalf("type = %q, want circle", d.Fence.Type)
+	}
+}
+
+func TestParseRejectsInvalidPolygon(t *testing.T) {
+	cases := map[string]string{
+		"two points":         `{"contract_version":"v1","config_version":"x","devices":[{"imei":"864789012345678","fence":{"fence_id":"f","type":"polygon","points":[{"lat":0,"lon":0},{"lat":1,"lon":1}]}}]}`,
+		"mixed circle":       `{"contract_version":"v1","config_version":"x","devices":[{"imei":"864789012345678","fence":{"fence_id":"f","type":"polygon","radius_m":500,"points":[{"lat":0,"lon":0},{"lat":1,"lon":0},{"lat":1,"lon":1}]}}]}`,
+		"bad point":          `{"contract_version":"v1","config_version":"x","devices":[{"imei":"864789012345678","fence":{"fence_id":"f","type":"polygon","points":[{"lat":91,"lon":0},{"lat":1,"lon":0},{"lat":1,"lon":1}]}}]}`,
+		"unknown type":       `{"contract_version":"v1","config_version":"x","devices":[{"imei":"864789012345678","fence":{"fence_id":"f","type":"square","center_lat":0,"center_lon":0,"radius_m":5}}]}`,
+		"circle with points": `{"contract_version":"v1","config_version":"x","devices":[{"imei":"864789012345678","fence":{"fence_id":"f","center_lat":0,"center_lon":0,"radius_m":5,"points":[{"lat":0,"lon":0}]}}]}`,
+	}
+	for name, payload := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Parse([]byte(payload)); !errors.Is(err, ErrInvalidConfig) {
+				t.Fatalf("err = %v, want ErrInvalidConfig", err)
+			}
+		})
+	}
+}
+
+func TestParseRejectsTooManyPolygonPoints(t *testing.T) {
+	var points strings.Builder
+	for i := 0; i < 201; i++ {
+		if i > 0 {
+			points.WriteByte(',')
+		}
+		fmt.Fprintf(&points, `{"lat":0.1,"lon":0.1}`)
+	}
+	payload := `{"contract_version":"v1","config_version":"x","devices":[{"imei":"864789012345678","fence":{"fence_id":"f","type":"polygon","points":[` + points.String() + `]}}]}`
+	if _, err := Parse([]byte(payload)); !errors.Is(err, ErrInvalidConfig) {
+		t.Fatalf("err = %v, want ErrInvalidConfig", err)
 	}
 }
 
